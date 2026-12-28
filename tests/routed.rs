@@ -1,44 +1,22 @@
 //! Every design in `tests/designs`, decoded from the bitstream XACT built
 //! and compared with the design XACT built it from.
 
+#[path = "support/designs.rs"]
+mod designs;
 #[path = "support/lca.rs"]
 mod lca;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use lca::{Block, Expression, Lca};
 use xc3000_tools::design::Design;
 use xc3000_tools::io_block::{IoBlock, Storage};
 use xc3000_tools::logic_block::{LogicBlock, Mode};
-use xc3000_tools::part::{Package, Part};
 
 /// The designs `derive/build_designs.py` and `derive/build_written.py`
 /// build.
 const DESIGNS: usize = 21;
-
-/// The bitstreams in a directory.
-fn designs(directory: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = fs::read_dir(directory)
-        .expect("the designs")
-        .map(|entry| entry.expect("an entry").path())
-        .filter(|path| path.extension().is_some_and(|extension| extension == "bit"))
-        .collect();
-    found.sort();
-    found
-}
-
-/// The part and package an LCA names.
-fn target(lca: &Lca) -> (Part, Package) {
-    match lca.part.as_str() {
-        "3042PC84" => (Part::Xc3042, Package::Pc84),
-        "3042PQ100" => (Part::Xc3042, Package::Pq100),
-        "3042APC84" => (Part::Xc3042A, Package::Pc84),
-        "3042APQ100" => (Part::Xc3042A, Package::Pq100),
-        other => panic!("no such part: {other}"),
-    }
-}
 
 /// What differs, a line each.
 struct Problems(Vec<String>);
@@ -364,20 +342,13 @@ fn check(lca: &Lca, design: &Design) -> Vec<String> {
 
 /// Every disagreement among a directory's designs, and how many it has.
 fn check_all(directory: &Path) -> (usize, Vec<String>) {
-    let found = designs(directory);
+    let found = designs::all(directory);
     let mut failures = Vec::new();
-    for path in &found {
-        let lca = Lca::parse(&String::from_utf8_lossy(
-            &fs::read(path.with_extension("lca")).expect("the routed design"),
-        ));
-        let (part, package) = target(&lca);
-        let design = Design::decode(&fs::read(path).expect("the bitstream"), part, package)
+    for routed in &found {
+        let design = Design::decode(&routed.bitstream, routed.part, routed.package)
             .expect("a sound bitstream");
-        for problem in check(&lca, &design) {
-            failures.push(format!(
-                "{}: {problem}",
-                path.file_stem().expect("a name").display()
-            ));
+        for problem in check(&Lca::parse(&routed.lca), &design) {
+            failures.push(format!("{}: {problem}", routed.name));
         }
     }
     (found.len(), failures)
@@ -385,7 +356,7 @@ fn check_all(directory: &Path) -> (usize, Vec<String>) {
 
 #[test]
 fn every_design_decodes_to_what_xact_routed() {
-    let (count, failures) = check_all(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/designs"));
+    let (count, failures) = check_all(&designs::directory());
     assert!(
         failures.is_empty(),
         "{} disagreements:\n{}",
@@ -403,10 +374,10 @@ const LEAST_TIED: usize = 1000;
 /// part of one of XACT's, and every connection to a pin in use is there.
 #[test]
 fn a_tied_design_joins_nothing_xact_did_not() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/designs/tied/ff");
-    let lca = Lca::parse(&fs::read_to_string(path.with_extension("lca")).expect("the tied design"));
-    let bytes = fs::read(path.with_extension("bit")).expect("the bitstream");
-    let design = Design::decode(&bytes, Part::Xc3042, Package::Pc84).expect("a sound bitstream");
+    let routed = designs::read(&designs::directory().join("tied/ff"));
+    let lca = Lca::parse(&routed.lca);
+    let design =
+        Design::decode(&routed.bitstream, routed.part, routed.package).expect("a sound bitstream");
     assert_eq!(design.unexplained, []);
     assert_eq!(design.unrouted, []);
     let pads: BTreeMap<&str, &str> = design
@@ -469,19 +440,10 @@ type Change = fn(&mut Design);
 /// The checks above are worth something only if a wrong decode fails them.
 #[test]
 fn a_changed_design_disagrees() {
-    let read = |name: &str| {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/designs")
-            .join(name);
-        (
-            fs::read(path.with_extension("bit")).expect("a bitstream"),
-            path,
-        )
-    };
-    let (bytes, path) = read("ff");
-    let lca =
-        Lca::parse(&fs::read_to_string(path.with_extension("lca")).expect("the routed design"));
-    let design = Design::decode(&bytes, Part::Xc3042, Package::Pc84).expect("a sound bitstream");
+    let routed = designs::read(&designs::directory().join("ff"));
+    let lca = Lca::parse(&routed.lca);
+    let design =
+        Design::decode(&routed.bitstream, routed.part, routed.package).expect("a sound bitstream");
     let changes: [(&str, Change); 5] = [
         ("a net loses a pin", |design| {
             design.nets[0].destinations.pop();

@@ -1,8 +1,10 @@
 //! A logic block, from its options (data sheet, 7-9 and 7-10).
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use crate::decode::Decoded;
 use crate::equation::{depends_on, equation};
@@ -14,7 +16,7 @@ const SELECT_PLACE: usize = 4;
 const SELECT: &str = "E";
 
 /// Which functions a block makes (Figure 6).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Mode {
     /// Two functions of four inputs.
     #[serde(rename = "FG")]
@@ -30,7 +32,7 @@ pub enum Mode {
 }
 
 /// Something for each of the two functions.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Functions<T> {
     #[serde(rename = "F")]
     pub f: T,
@@ -39,7 +41,7 @@ pub struct Functions<T> {
 }
 
 /// Something for each of the two outputs, or their flip-flops.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Outputs<T> {
     #[serde(rename = "X")]
     pub x: T,
@@ -47,13 +49,62 @@ pub struct Outputs<T> {
     pub y: T,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// A function of four inputs: bit `i` is the value where input `j` is bit
+/// `j` of `i`.  In JSON, four hexadecimal digits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(into = "String", try_from = "String")]
+pub struct FunctionTable(pub u16);
+
+/// Not a function table.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("not a function table of four hexadecimal digits: {0:?}")]
+pub struct FunctionTableError(String);
+
+impl FunctionTable {
+    fn new(values: impl Iterator<Item = bool>) -> Self {
+        Self(
+            values
+                .enumerate()
+                .fold(0, |bits, (index, value)| bits | u16::from(value) << index),
+        )
+    }
+
+    fn values(self) -> Vec<bool> {
+        (0..TABLE_BITS)
+            .map(|index| self.0 >> index & 1 == 1)
+            .collect()
+    }
+}
+
+impl fmt::Display for FunctionTable {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{:04x}", self.0)
+    }
+}
+
+impl From<FunctionTable> for String {
+    fn from(table: FunctionTable) -> Self {
+        table.to_string()
+    }
+}
+
+impl TryFrom<String> for FunctionTable {
+    type Error = FunctionTableError;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        u16::from_str_radix(&text, 16)
+            .ok()
+            .map(Self)
+            .filter(|table| table.to_string() == text)
+            .ok_or(FunctionTableError(text))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LogicBlock {
     pub mode: Mode,
-    /// The function tables in hexadecimal: bit `i` is the value where
-    /// input `j` is bit `j` of `i`.
-    pub lut: Functions<String>,
+    pub lut: Functions<FunctionTable>,
     /// Each table's inputs, the first input 0.
     pub lut_inputs: Functions<Vec<String>>,
     /// The functions in XACT's notation; in mode F, `f` alone.
@@ -74,15 +125,15 @@ pub struct LogicBlock {
 
 /// One function generator as the options set it.
 struct Generator {
-    table: Vec<bool>,
+    table: FunctionTable,
     inputs: Vec<&'static str>,
 }
 
 impl Generator {
     fn read(decoded: &Decoded<'_>, tile: &str, name: &str) -> Self {
-        let table = (0..TABLE_BITS)
-            .map(|bit| decoded.is_set(&format!("{tile}.{name}[{bit}]")))
-            .collect();
+        let table = FunctionTable::new(
+            (0..TABLE_BITS).map(|bit| decoded.is_set(&format!("{tile}.{name}[{bit}]"))),
+        );
         let input = |slot: usize| match decoded.setting(&format!("{tile}.{name}{slot}")) {
             Some("B") => "B",
             Some("C") => "C",
@@ -98,24 +149,16 @@ impl Generator {
     }
 
     fn uses(&self) -> impl Iterator<Item = &'static str> + '_ {
+        let values = self.table.values();
         self.inputs
             .iter()
             .enumerate()
-            .filter(|&(place, _)| depends_on(&self.table, place))
+            .filter(move |&(place, _)| depends_on(&values, place))
             .map(|(_, &name)| name)
     }
 
-    fn hexadecimal(&self) -> String {
-        let value = self
-            .table
-            .iter()
-            .rev()
-            .fold(0_u32, |value, &bit| value << 1 | u32::from(bit));
-        format!("{value:04x}")
-    }
-
     fn equation(&self) -> String {
-        equation(&self.table, &self.inputs)
+        equation(&self.table.values(), &self.inputs)
     }
 
     fn input_names(&self) -> Vec<String> {
@@ -143,7 +186,7 @@ impl LogicBlock {
             Mode::One => "F",
             Mode::Merged => "M",
         };
-        let whole = [f.table.clone(), g.table.clone()].concat();
+        let whole = [f.table.values(), g.table.values()].concat();
         let whole_inputs = [f.inputs.as_slice(), &[SELECT]].concat();
 
         let mut used: BTreeSet<&'static str> = match mode {
@@ -191,8 +234,8 @@ impl LogicBlock {
         let block = Self {
             mode,
             lut: Functions {
-                f: f.hexadecimal(),
-                g: g.hexadecimal(),
+                f: f.table,
+                g: g.table,
             },
             lut_inputs: Functions {
                 f: f.input_names(),

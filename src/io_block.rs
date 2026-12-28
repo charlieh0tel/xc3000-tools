@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::decode::Decoded;
 
@@ -10,7 +10,7 @@ pub(crate) const INPUTS: [&str; 4] = ["O", "T", "OK", "IK"];
 pub(crate) const OUTPUTS: [&str; 2] = ["I", "Q"];
 
 /// What a block's input storage is, when it is used.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Storage {
     #[serde(rename = "flip-flop")]
     FlipFlop,
@@ -18,7 +18,7 @@ pub enum Storage {
     Latch,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Input {
     /// Whether anything takes the pad's own level.
@@ -32,7 +32,7 @@ pub struct Input {
     pub clock_line: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Output {
     /// Whether the block drives its pad at all.
@@ -49,7 +49,7 @@ pub struct Output {
     pub clock_line: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IoBlock {
     /// The package's pin, or the name XACT gives a pad with none, `U3`.

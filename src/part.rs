@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 /// A part family member's frames (data sheet, Version 3.1, 7-19 on).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Format {
@@ -19,11 +21,13 @@ impl Format {
 }
 
 /// A part whose bits are known.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Part {
+    #[serde(rename = "XC3042")]
     Xc3042,
     /// The XC3042A, whose bitstreams the XC3142A shares: every XC3042
     /// connection, and more.
+    #[serde(rename = "XC3042A/XC3142A")]
     Xc3042A,
 }
 
@@ -65,7 +69,8 @@ impl fmt::Display for Part {
 }
 
 /// A package whose pins are known.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "UPPERCASE")]
 pub enum Package {
     /// The 84-pin PLCC (7-67).
     Pc84,
