@@ -99,6 +99,7 @@ which goes the other way.
 - `logic_block`, `io_block`, `equation`: records to blocks.
 - `design`: connections to nets, and the whole, which serializes to the
   JSON.
+- `cell`: a block's options as parameters, and as the table has them.
 - `encode`: a design to the file it was decoded from, by the same tables.
 - `file`: what is around the configuration in a file.
 

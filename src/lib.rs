@@ -14,6 +14,7 @@
 //! in [`Design::unexplained`](design::Design::unexplained).
 
 pub mod bitstream;
+mod cell;
 pub mod decode;
 pub mod design;
 pub mod encode;

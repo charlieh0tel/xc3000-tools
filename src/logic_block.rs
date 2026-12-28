@@ -268,54 +268,6 @@ impl LogicBlock {
         (block, used)
     }
 
-    /// The options that make the block, by the table's elements.
-    pub(crate) fn settings(&self, tile: &str) -> Vec<(String, String)> {
-        let mut settings = Vec::new();
-        let mut set = |element: &str, value: &str| {
-            settings.push((format!("{tile}.{element}"), value.to_owned()));
-        };
-        for (name, table, inputs) in [
-            ("F", self.lut.f, &self.lut_inputs.f),
-            ("G", self.lut.g, &self.lut_inputs.g),
-        ] {
-            for (index, _) in table.values().iter().enumerate().filter(|&(_, &on)| on) {
-                set(&format!("{name}[{index}]"), "on");
-            }
-            for (slot, input) in inputs.iter().enumerate().skip(1) {
-                set(&format!("{name}{slot}"), input);
-            }
-        }
-        let is_merged = self.mode != Mode::Two;
-        set("mode", if is_merged { "merged" } else { "FG" });
-        for (output, own, data) in [("X", "F", &self.data.x), ("Y", "G", &self.data.y)] {
-            // Merged, both functions are one, which is not the table's F or G.
-            let is_function = data != "DI";
-            set(
-                &format!("D{output}"),
-                if is_merged && is_function { own } else { data },
-            );
-            let register = format!("Q{output}");
-            set(
-                output,
-                if self.is_registered(output) {
-                    &register
-                } else {
-                    own
-                },
-            );
-        }
-        for (element, on) in [
-            ("EC", self.enable_clock),
-            ("RD", self.direct_reset),
-            ("K.not", self.clock_invert),
-        ] {
-            if on {
-                set(element, "on");
-            }
-        }
-        settings
-    }
-
     /// Whether an output is its flip-flop's.
     pub(crate) fn is_registered(&self, output: &str) -> bool {
         match output {
