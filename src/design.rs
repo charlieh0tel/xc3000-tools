@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::bitstream::{BitOrder, Bitstream};
@@ -26,7 +26,7 @@ const OPTIONS: [&str; 6] = [
 ];
 
 /// A net, by the pins it joins.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Net {
     pub id: usize,
     /// The pin that drives it, the first if several do.
@@ -57,19 +57,19 @@ impl Net {
 }
 
 /// A clock buffer, 3-state buffer or pull-up, by the nets on its pins.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pins {
     pub pins: BTreeMap<String, Option<usize>>,
 }
 
 /// A pin named for what is wrong with it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinNote {
     pub pin: String,
 }
 
 /// An output that drives no pin in use.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unloaded {
     pub pin: String,
     /// The pins connected to it that their blocks do not use.
@@ -79,7 +79,7 @@ pub struct Unloaded {
 }
 
 /// Connections that are on that nothing drives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Undriven {
     /// The pins they reach, in use or not.
     pub pins: Vec<String>,
@@ -87,7 +87,7 @@ pub struct Undriven {
 }
 
 /// What wrote the design, for the reader of the JSON.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Decoder {
     pub url: String,
     /// The commit it was built from, `-dirty` if from a changed checkout;
@@ -96,20 +96,20 @@ pub struct Decoder {
 }
 
 /// How the bitstream was found.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Header {
-    pub bit_order: String,
+    pub bit_order: BitOrder,
     /// Where the preamble starts, in bits from the start of the input.
     pub preamble: usize,
     pub length_count: usize,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Design {
-    pub part: String,
-    pub package: String,
+    pub part: Part,
+    pub package: Package,
     pub rows: usize,
     pub columns: usize,
     pub decoder: Decoder,
@@ -119,10 +119,10 @@ pub struct Design {
     /// connection.
     pub clbs: BTreeMap<String, LogicBlock>,
     /// The I/O blocks, likewise, in the order of the pads.
-    #[serde(serialize_with = "in_order")]
+    #[serde(with = "in_order")]
     pub iobs: Vec<(String, IoBlock)>,
     /// The clock buffers in use, the global one first.
-    #[serde(serialize_with = "in_order")]
+    #[serde(with = "in_order")]
     pub clocks: Vec<(String, Pins)>,
     pub tribufs: BTreeMap<String, Pins>,
     pub pullups: BTreeMap<String, Pins>,
@@ -135,7 +135,7 @@ pub struct Design {
     pub undriven: Vec<Undriven>,
     /// Every pad's package pin, or for one with none the name XACT gives
     /// it, `U3`.
-    #[serde(serialize_with = "in_order")]
+    #[serde(with = "in_order")]
     pub pad_pins: Vec<(String, String)>,
     /// Bits that are on that no record of the table explains.
     pub unexplained: Vec<Unexplained>,
@@ -146,12 +146,44 @@ pub struct Design {
     pub account: Account,
 }
 
-/// Writes pairs as a JSON object in their order.
-fn in_order<S: serde::Serializer, T: Serialize>(
-    pairs: &[(String, T)],
-    serializer: S,
-) -> Result<S::Ok, S::Error> {
-    serializer.collect_map(pairs.iter().map(|(name, value)| (name, value)))
+/// Pairs as a JSON object in their order.
+mod in_order {
+    use std::fmt;
+    use std::marker::PhantomData;
+
+    use serde::de::{MapAccess, Visitor};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    pub(super) fn serialize<S: Serializer, T: Serialize>(
+        pairs: &[(String, T)],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(pairs.iter().map(|(name, value)| (name, value)))
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<(String, T)>, D::Error> {
+        deserializer.deserialize_map(Pairs(PhantomData))
+    }
+
+    struct Pairs<T>(PhantomData<T>);
+
+    impl<'de, T: Deserialize<'de>> Visitor<'de> for Pairs<T> {
+        type Value = Vec<(String, T)>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("an object")
+        }
+
+        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+            let mut pairs = Vec::new();
+            while let Some(pair) = map.next_entry()? {
+                pairs.push(pair);
+            }
+            Ok(pairs)
+        }
+    }
 }
 
 /// The nodes connections join, and which are joined.
@@ -511,8 +543,8 @@ impl Design {
         let messages = messages(&reader.decoded, &unrouted);
 
         Self {
-            part: part.to_string(),
-            package: package.to_string(),
+            part,
+            package,
             rows,
             columns,
             decoder: Decoder {
@@ -520,11 +552,7 @@ impl Design {
                 commit: env!("XC3000_DECODE_COMMIT").to_owned(),
             },
             header: Header {
-                bit_order: match bitstream.order() {
-                    BitOrder::MostSignificantFirst => "most significant first",
-                    BitOrder::LeastSignificantFirst => "least significant first",
-                }
-                .to_owned(),
+                bit_order: bitstream.order(),
                 preamble: bitstream.preamble(),
                 length_count: bitstream.length_count(),
             },

@@ -10,6 +10,7 @@
 
 use std::ops::RangeInclusive;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::part::Format;
@@ -56,9 +57,11 @@ pub enum BitstreamError {
 }
 
 /// Which bit of each byte of the input comes first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BitOrder {
+    #[serde(rename = "most significant first")]
     MostSignificantFirst,
+    #[serde(rename = "least significant first")]
     LeastSignificantFirst,
 }
 

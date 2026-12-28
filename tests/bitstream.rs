@@ -1,7 +1,7 @@
 //! Finding the header, and what a damaged bitstream says.
 
 use xc3000_tools::Error;
-use xc3000_tools::bitstream::BitstreamError;
+use xc3000_tools::bitstream::{BitOrder, BitstreamError};
 use xc3000_tools::design::Design;
 use xc3000_tools::part::{Package, Part};
 
@@ -49,9 +49,13 @@ fn either_bit_order_and_anything_before_the_header() {
     let reversed: Vec<u8> = raw.iter().map(|byte| byte.reverse_bits()).collect();
     let after_junk = [&[0_u8, 0x55, 0xaa][..], &reversed].concat();
     for (bytes, order, preamble) in [
-        (&raw, "most significant first", PREAMBLE),
-        (&reversed, "least significant first", PREAMBLE),
-        (&after_junk, "least significant first", 3 * 8 + PREAMBLE),
+        (&raw, BitOrder::MostSignificantFirst, PREAMBLE),
+        (&reversed, BitOrder::LeastSignificantFirst, PREAMBLE),
+        (
+            &after_junk,
+            BitOrder::LeastSignificantFirst,
+            3 * 8 + PREAMBLE,
+        ),
     ] {
         let found = decode(bytes).expect("the same bitstream");
         assert_eq!(found.header.bit_order, order);

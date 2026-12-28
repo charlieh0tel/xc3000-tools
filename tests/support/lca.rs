@@ -25,8 +25,6 @@ impl Block {
 /// A design as routed.
 #[derive(Debug, Default)]
 pub(crate) struct Lca {
-    /// The part and package as XACT writes them: `3042APC84`.
-    pub(crate) part: String,
     pub(crate) blocks: BTreeMap<String, Block>,
     pub(crate) nets: BTreeMap<String, BTreeSet<String>>,
 }
@@ -38,7 +36,6 @@ impl Lca {
         for line in text.lines() {
             let words: Vec<&str> = line.split_whitespace().collect();
             match (words.as_slice(), &block) {
-                (["Design", part, ..], _) => lca.part = (*part).to_owned(),
                 (["Editblk", name], _) => {
                     block = Some(name.to_uppercase());
                     lca.blocks.entry(name.to_uppercase()).or_default();

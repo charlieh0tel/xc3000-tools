@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::bitstream::Bitstream;
 use crate::table::{BitKind, Entry, Record, Table};
@@ -13,7 +13,7 @@ use crate::table::{BitKind, Entry, Record, Table};
 const MOST_TOGETHER: usize = 4;
 
 /// Bits that are on for no reason the table gives.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unexplained {
     /// The bits, each `frame.position`.
     pub bits: Vec<String>,
@@ -24,7 +24,7 @@ pub struct Unexplained {
 
 /// How many of the frames' bits are each kind, and how many of each are
 /// on, that is, not as in the blank bitstream.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Account {
     /// All the frames' bits.
     pub total: usize,
