@@ -48,6 +48,18 @@ is built is decoded and compared with the Verilog, so a connection
 changed in the Verilog alone, or in the routing alone, is refused, by the
 names of its pins, and nothing is written.
 
+A changed connection is routed by XACT's APR, which puts the new routing
+in a file of its own:
+
+    export XACT_TREE=/path/to/XACT
+    xc3000-tools reroute design.v design.routing.json new.routing.json design.bit
+
+`design.v` is the changed Verilog, and `design.routing.json` its routing
+before the change.  This needs an XACT 6.0.1 tree ("Deriving the tables")
+and DOSBox-X, and an XC3042.  Every net whose pins did not change keeps
+its routing.  From then on `build` needs neither, with the new routing
+file.
+
 The Verilog instantiates models of the part's blocks, for a simulator:
 
     xc3000-tools models > xc3000.v
@@ -87,6 +99,10 @@ and stay in `target/`:
 
     XAPP_TREE=/path/to/XAPP derive/build_xapp.py
     ROUTED_DESIGNS=target/derive/xapp cargo test --test routed -- --ignored
+
+Routing with XACT is checked by hand:
+
+    cargo test --test reroute -- --ignored
 
 A bitstream whose design is lost is checked by having XACT build the
 decode again, which must give the same bits:
