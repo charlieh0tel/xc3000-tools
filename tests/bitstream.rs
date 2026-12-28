@@ -1,9 +1,9 @@
 //! Finding the header, and what a damaged bitstream says.
 
-use xc3000_decode::Error;
-use xc3000_decode::bitstream::BitstreamError;
-use xc3000_decode::design::Design;
-use xc3000_decode::part::{Package, Part};
+use xc3000_tools::Error;
+use xc3000_tools::bitstream::BitstreamError;
+use xc3000_tools::design::Design;
+use xc3000_tools::part::{Package, Part};
 
 const FF: &[u8] = include_bytes!("designs/ff.bit");
 /// The bytes a header starts with.

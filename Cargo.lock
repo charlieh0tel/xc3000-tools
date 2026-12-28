@@ -254,7 +254,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "xc3000-decode"
+name = "xc3000-tools"
 version = "0.1.0"
 dependencies = [
  "clap",

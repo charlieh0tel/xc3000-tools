@@ -1,12 +1,13 @@
 [package]
-name = "xc3000-decode"
+name = "xc3000-tools"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99.1"
 license = "GPL-3.0-only"
-repository = "https://github.com/charlieh0tel/xc3000-decode"
-description = "Decodes the configuration bitstreams of Xilinx XC3000-family FPGAs"
+repository = "https://github.com/charlieh0tel/xc3000-tools"
+description = "Tools for the configuration bitstreams of Xilinx XC3000-family FPGAs"
 publish = false
+default-run = "xc3000-decode"
 
 [lints.rust]
 missing_debug_implementations = "warn"
