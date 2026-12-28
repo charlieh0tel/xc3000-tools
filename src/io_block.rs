@@ -122,6 +122,45 @@ impl IoBlock {
         }
     }
 
+    /// The options that make the block, by the table's elements.  Whether
+    /// a clock is inverted is an option of its line.
+    pub(crate) fn settings(&self, pad: &str) -> Vec<(String, String)> {
+        let (input, output) = (&self.input, &self.output);
+        let control = match (output.enabled, self.pullup) {
+            (true, _) => "output",
+            (false, true) => "pullup",
+            (false, false) => "input",
+        };
+        let register = if output.registered { "on" } else { "off" };
+        let storage = match input.storage {
+            Storage::FlipFlop => "flip-flop",
+            Storage::Latch => "latch",
+        };
+        let mut settings = vec![
+            (format!("{pad}.control"), control.to_owned()),
+            (format!("{pad}.O.register"), register.to_owned()),
+            (format!("{pad}.input"), storage.to_owned()),
+        ];
+        let inverted = |line: &Option<String>, invert: Option<bool>| {
+            line.as_ref()
+                .filter(|_| invert == Some(true))
+                .map(|line| format!("{line}.not"))
+        };
+        let on = [
+            output.invert.then(|| format!("{pad}.O.not")),
+            output.three_state_invert.then(|| format!("{pad}.T.not")),
+            output.fast.then(|| format!("{pad}.fast")),
+            inverted(&input.clock_line, input.clock_invert),
+            inverted(&output.clock_line, output.clock_invert),
+        ];
+        settings.extend(
+            on.into_iter()
+                .flatten()
+                .map(|element| (element, "on".to_owned())),
+        );
+        settings
+    }
+
     /// Whether the block uses one of its input pins.
     pub(crate) fn uses(&self, pin: &str) -> bool {
         match pin {

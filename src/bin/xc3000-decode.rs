@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
+use xc3000_tools::VERSION;
 use xc3000_tools::design::Design;
 use xc3000_tools::part::{Package, Part};
 
@@ -40,13 +41,6 @@ enum PackageName {
 }
 
 const NAME: &str = "xc3000-decode";
-/// The version, and the commit a decode names.
-const VERSION: &str = concat!(
-    env!("CARGO_PKG_VERSION"),
-    " (",
-    env!("XC3000_DECODE_COMMIT"),
-    ")"
-);
 const NOT_DECODED: u8 = 1;
 const UNEXPLAINED: u8 = 2;
 

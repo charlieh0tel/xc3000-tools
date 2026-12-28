@@ -4,8 +4,9 @@
 //! [`Design::decode`](design::Design::decode) finds the bitstream in a file's bytes, checks its
 //! header, length count, every frame and the postamble, and gives the
 //! design: the logic blocks, I/O blocks, clock buffers, 3-state buffers
-//! and pull-ups, the options, and the nets that join them.  It does no
-//! I/O.
+//! and pull-ups, the options, and the nets that join them.
+//! [`encode`](encode::encode) goes the other way, from the design to the
+//! file.  Neither does any I/O.
 //!
 //! Every bit's meaning was derived from the output of XACT 6.0.1,
 //! Xilinx's own software: `DESIGN.md` says how, and `derive/` has the
@@ -15,7 +16,9 @@
 pub mod bitstream;
 pub mod decode;
 pub mod design;
+pub mod encode;
 mod equation;
+pub mod file;
 pub mod io_block;
 pub mod logic_block;
 pub mod part;
@@ -25,6 +28,14 @@ use thiserror::Error;
 
 use crate::bitstream::BitstreamError;
 use crate::table::TableError;
+
+/// The version, and the commit a decode names.
+pub const VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION"),
+    " (",
+    env!("XC3000_DECODE_COMMIT"),
+    ")"
+);
 
 /// Why a decode failed.
 #[derive(Debug, Error)]
