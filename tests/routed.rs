@@ -9,10 +9,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use lca::{Block, Expression, Lca};
-use xc3000_decode::design::Design;
-use xc3000_decode::io_block::{IoBlock, Storage};
-use xc3000_decode::logic_block::{LogicBlock, Mode};
-use xc3000_decode::part::{Package, Part};
+use xc3000_tools::design::Design;
+use xc3000_tools::io_block::{IoBlock, Storage};
+use xc3000_tools::logic_block::{LogicBlock, Mode};
+use xc3000_tools::part::{Package, Part};
 
 /// The designs `derive/build_designs.py` and `derive/build_written.py`
 /// build.

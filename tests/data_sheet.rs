@@ -4,8 +4,8 @@
 
 use std::collections::BTreeSet;
 
-use xc3000_decode::design::Design;
-use xc3000_decode::part::{Package, Part};
+use xc3000_tools::design::Design;
+use xc3000_tools::part::{Package, Part};
 
 const EMPTY: &[u8] = include_bytes!("designs/empty.bit");
 const PADS: usize = 96;

@@ -1,10 +1,12 @@
-# xc3000-decode
+# xc3000-tools
 
-Decodes the configuration bitstreams of Xilinx's XC3000 family of FPGAs
-to a design: logic blocks and their functions, I/O blocks, clock
-buffers, 3-state buffers, pull-ups, options, and the nets that join
-them.  It knows the XC3042 and the XC3042A, in the PC84, PQ100 and
+Tools for the configuration bitstreams of Xilinx's XC3000 family of
+FPGAs.  They know the XC3042 and the XC3042A, in the PC84, PQ100 and
 PG132 packages.
+
+`xc3000-decode` decodes a bitstream to a design: logic blocks and their
+functions, I/O blocks, clock buffers, 3-state buffers, pull-ups, options,
+and the nets that join them.
 
     cargo run --release -- design.bit > design.json
     cargo run --release -- --part xc3042a --package pq100 design.bit
@@ -19,7 +21,7 @@ is on that the tables do not explain is always reported: in the JSON's
 The JSON names the commit the decoder was built from, and so does
 `xc3000-decode --version`.  To install one commit's:
 
-    cargo install --locked --git https://github.com/charlieh0tel/xc3000-decode --rev COMMIT
+    cargo install --locked --git https://github.com/charlieh0tel/xc3000-tools --rev COMMIT
 
 Every bit's meaning was derived from the output of XACT 6.0.1, Xilinx's
 own software, with nothing taken from any other decoder: `DESIGN.md`.

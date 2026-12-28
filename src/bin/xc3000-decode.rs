@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, ValueEnum};
-use xc3000_decode::design::Design;
-use xc3000_decode::part::{Package, Part};
+use xc3000_tools::design::Design;
+use xc3000_tools::part::{Package, Part};
 
 /// Decode the configuration bitstream of a Xilinx XC3042 or XC3042A.
 ///
@@ -14,7 +14,7 @@ use xc3000_decode::part::{Package, Part};
 /// file is not a sound bitstream, and with 2 if it decodes but has bits
 /// on that nothing explains.
 #[derive(Debug, Parser)]
-#[command(version = VERSION)]
+#[command(name = NAME, version = VERSION)]
 struct Arguments {
     /// The bitstream: `MakeBits`'s .bit, or the raw bytes in either bit order.
     file: PathBuf,
@@ -39,6 +39,7 @@ enum PackageName {
     Pg132,
 }
 
+const NAME: &str = "xc3000-decode";
 /// The version, and the commit a decode names.
 const VERSION: &str = concat!(
     env!("CARGO_PKG_VERSION"),
@@ -54,7 +55,7 @@ fn main() -> ExitCode {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(UNEXPLAINED),
         Err(message) => {
-            eprintln!("xc3000-decode: {message}");
+            eprintln!("{NAME}: {message}");
             ExitCode::from(NOT_DECODED)
         }
     }
@@ -78,7 +79,7 @@ fn run(arguments: &Arguments) -> Result<bool, String> {
     let json = serde_json::to_string_pretty(&design).map_err(|error| error.to_string())?;
     println!("{json}");
     for message in &design.messages {
-        eprintln!("xc3000-decode: {message}");
+        eprintln!("{NAME}: {message}");
     }
     Ok(design.unexplained.is_empty())
 }

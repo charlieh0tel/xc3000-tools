@@ -1,7 +1,7 @@
 # Design
 
-A decoder for the configuration bitstreams of Xilinx's XC3000 family,
-the XC3042 and XC3042A first.
+Tools for the configuration bitstreams of Xilinx's XC3000 family, the
+XC3042 and XC3042A first: a decoder, and what is built on its tables.
 
 ## The rule
 
