@@ -1,6 +1,8 @@
 //! A function table as a Boolean equation in XACT's notation: `~` not,
 //! `*` and, `+` or.
 
+use std::collections::BTreeSet;
+
 /// A product of some of a table's inputs: `care` has a one for each input
 /// in it, and `value` the sense of each.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +80,14 @@ pub(crate) fn equation(table: &[bool], inputs: &[&str]) -> String {
     terms.join(" + ")
 }
 
+/// The inputs an equation has.
+pub(crate) fn names(equation: &str) -> BTreeSet<&str> {
+    equation
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| word.starts_with(|character: char| character.is_ascii_alphabetic()))
+        .collect()
+}
+
 /// A search of the sums of primes that cover a table's ones, for the
 /// smallest.
 struct Cover<'primes> {
@@ -151,7 +161,7 @@ fn primes(table: &[bool]) -> Vec<Product> {
 
 #[cfg(test)]
 mod tests {
-    use super::{depends_on, equation};
+    use super::{depends_on, equation, names};
 
     fn table(function: impl Fn(usize) -> bool, inputs: u32) -> Vec<bool> {
         (0..1 << inputs).map(function).collect()
@@ -215,6 +225,15 @@ mod tests {
                 assert_eq!(text.split(" + ").any(term), want, "{text} at {index}");
             }
         }
+    }
+
+    #[test]
+    fn names_are_the_inputs() {
+        assert_eq!(
+            names("QX * ~B + A").into_iter().collect::<Vec<&str>>(),
+            ["A", "B", "QX"]
+        );
+        assert!(names("0").is_empty());
     }
 
     #[test]

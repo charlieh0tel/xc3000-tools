@@ -108,6 +108,9 @@ which goes the other way.
 - `routing`: the routing file.
 - `build`: a bitstream from the Verilog and the routing file, and the check
   that they agree.
+- `reroute`: the nets that a changed Verilog asks for, and a bitstream with
+  the routing that XACT found for them.
+- `lca`: a design as an LCA file.
 
 One `cargo install` gives all of it: the Verilog writer is Rust, and the
 models are compiled in, so that a consumer pins one commit of one thing.
@@ -245,6 +248,43 @@ Verilog's, and two pins are on one net in the one just when they are in
 the other.  A pin that its block does not use may be on any net in the
 routing, as the tie option leaves it, if the Verilog has it on none.
 
+## Routing a change
+
+`xc3000-tools reroute` compares the nets of the changed Verilog with those
+the old routing file makes.  Then:
+
+1. It writes an LCA file of the nets in use.  A pin that no block uses is
+   left out, with the connection to it, and so is a net that drives no pin
+   in use: they are what MakeBits's tie option adds, and take the
+   interconnect that a route needs.  A pin moved off a net goes with the
+   connections that led to it alone.
+2. APR routes what has no route, with the blocks (`-l`), the routes there
+   are (`-p`), and the pins of the nets that changed (a constraint file)
+   locked.
+3. MakeBits builds the result, and, if the routing file says `tiedDown`,
+   ties it down again.
+4. The two bitstreams are decoded.  Each net that did not change must have
+   the connections it was given with, and keep them when it is tied down.
+5. The routing found goes with the Verilog's own blocks, not with XACT's
+   account of them, through the same steps and check as `build`.
+
+What it does not do:
+
+- Place a block.  One added to the Verilog under the name of a free tile
+  or pad is routed there like any other change; a tile that is taken is
+  the Verilog's to avoid.
+- Choose a die-edge clock line.  An I/O block's `OK` or `IK` put on another
+  net can come by another line, and then the result is refused, with the
+  line's name: that is to be the block's `OK_LINE` or `IK_LINE`, and the
+  command run again.
+- Move an output: an output of a 3-state buffer is where its Longline is.
+- Route an XC3042A, which APR does not take.
+- Keep the tie-down as it was.  A new route takes lines that were tied, and
+  MakeBits ties what is left its own way, so many more bits change than
+  the route's.  None of them is of a pin in use, but a net in use may have
+  more unused pins on it than it had, or fewer.
+- Weigh delays: XDelay does, given the LCA file that `--work` keeps.
+
 ## Where a decoder goes wrong
 
 Each of these is in the tables, or in how they are read, and each is easy
@@ -290,7 +330,8 @@ What the designs here needed:
   3-state buffer is `TBUF.CD.1`, a pull-up `PU.CA.1`, a clock buffer
   `GCLK` or `ACLK`, and its dedicated pad `TCLKIN.I` or `BCLKIN.I`.
 - APR swaps a block's pins, so a routed design's inputs are not those it
-  was given, and writes a mode F block of four inputs as mode FG.
+  was given, unless a constraint file has `Lock pin CJ.C ;` for each; and
+  it writes a mode F block of four inputs as mode FG.
 - `makebits -t` ties unused interconnect to a known level, and with `-n`
   writes the design as tied, with every pin that added.
 - There is no set: a logic block's flip-flops have a direct reset alone.

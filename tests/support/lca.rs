@@ -1,5 +1,6 @@
 //! Reading XACT's design files, as far as the tests need: each block's
 //! configuration and each net's pins.
+#![allow(dead_code, reason = "no one test uses all of it")]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

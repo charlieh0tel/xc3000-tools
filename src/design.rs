@@ -327,6 +327,15 @@ impl<'table> Reader<'table> {
     }
 }
 
+/// The dedicated clock input that a pad is also.
+pub(crate) fn dedicated_input(table: &Table, pad: &str) -> Option<&'static str> {
+    let is_pads = |clock: &str| table.dedicated.get(clock).is_some_and(|other| other == pad);
+    let mut clocks = CLOCKS.iter();
+    clocks
+        .find(|&&(clock, _)| is_pads(clock))
+        .map(|&(_, input)| input)
+}
+
 /// XACT's name for a pad with no pin.
 fn unbonded(pad: &str) -> String {
     pad.replace("PAD", "U")
@@ -517,22 +526,10 @@ impl Design {
                 (tile, LogicBlock { pins, ..block })
             })
             .collect();
-        let dedicated = |pad: &str| {
-            let is_pads = |clock: &str| {
-                table
-                    .dedicated
-                    .get(clock)
-                    .is_some_and(|dedicated| dedicated == pad)
-            };
-            CLOCKS
-                .iter()
-                .find(|&&(clock, _)| is_pads(clock))
-                .map(|&(_, input)| input)
-        };
         let iobs: Vec<(String, IoBlock)> = iobs
             .into_iter()
             .map(|(pad, block, used)| {
-                let dedicated_clock = dedicated(&pad).map(str::to_owned);
+                let dedicated_clock = dedicated_input(table, &pad).map(str::to_owned);
                 let pins = pins_of(&pad, &used);
                 if pins.is_empty() {
                     unconnected.insert(pad.clone());

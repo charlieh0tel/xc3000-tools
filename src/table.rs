@@ -94,6 +94,7 @@ pub(crate) struct Entry {
 pub(crate) struct Fixed {
     pub(crate) from: String,
     pub(crate) to: String,
+    pub(crate) name: String,
 }
 
 /// Records whose bits are read together, as they share some.
@@ -227,9 +228,10 @@ impl Table {
                     format,
                 )?;
             }
-            ["fixed", from, to, _name] => self.fixed.push(Fixed {
+            ["fixed", from, to, name] => self.fixed.push(Fixed {
                 from: text(from),
                 to: text(to),
+                name: text(name),
             }),
             ["dedicated", buffer, pad] => {
                 self.dedicated.insert(text(buffer), text(pad));
