@@ -154,6 +154,13 @@ impl<'table> Decoded<'table> {
         self.settings.get(element).copied()
     }
 
+    /// The options that are not at their default, with their values.
+    pub(crate) fn changes(&self) -> impl Iterator<Item = (&'table str, &'table str)> {
+        self.changed
+            .iter()
+            .map(|&element| (element, self.settings[element]))
+    }
+
     /// The blocks with an option not at its default.
     pub(crate) fn changed_blocks(&self) -> HashSet<&'table str> {
         self.changed
@@ -268,7 +275,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::Decoded;
-    use crate::bitstream::Bitstream;
+    use crate::bitstream::{BitOrder, Bitstream, length_count};
     use crate::part::Part;
     use crate::table::{BitKind, Record, Table};
 
@@ -279,7 +286,12 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(bit, &blank)| blank != on.contains(&bit));
-        Bitstream::of_data(bits.collect(), part.format())
+        Bitstream::of_data(
+            bits.collect(),
+            part.format(),
+            BitOrder::MostSignificantFirst,
+            length_count(part.format()),
+        )
     }
 
     /// Every record alone in the blank bitstream is what is decoded, and

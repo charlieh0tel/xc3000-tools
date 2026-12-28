@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::bitstream::{BitOrder, Bitstream};
 use crate::decode::{Account, Decoded, Unexplained};
+use crate::encode;
+use crate::file::File;
 use crate::io_block::{self, IoBlock};
 use crate::logic_block::LogicBlock;
 use crate::part::{Package, Part};
@@ -144,6 +146,15 @@ pub struct Design {
     /// Always empty: this decoder follows a net to its end.
     pub truncated_traces: Vec<String>,
     pub account: Account,
+    /// For each connection that is on whose name is of either way of two,
+    /// the nodes it goes from.
+    pub directions: BTreeMap<String, Vec<String>>,
+    /// The options, by the table's names, that are not what the rest says:
+    /// `-` for one with none of its values' bits on.
+    pub hidden: BTreeMap<String, String>,
+    /// What the file has besides the configuration; none if it is not of a
+    /// kind this crate writes.
+    pub file: Option<File>,
 }
 
 /// Pairs as a JSON object in their order.
@@ -154,11 +165,15 @@ mod in_order {
     use serde::de::{MapAccess, Visitor};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+    pub(super) fn iter<T>(pairs: &[(String, T)]) -> impl Iterator<Item = (&String, &T)> {
+        pairs.iter().map(|(name, value)| (name, value))
+    }
+
     pub(super) fn serialize<S: Serializer, T: Serialize>(
         pairs: &[(String, T)],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        serializer.collect_map(pairs.iter().map(|(name, value)| (name, value)))
+        serializer.collect_map(iter(pairs))
     }
 
     pub(super) fn deserialize<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
@@ -372,7 +387,10 @@ impl Design {
     /// [`unexplained`](Self::unexplained) and a message.
     pub fn decode(bytes: &[u8], part: Part, package: Package) -> Result<Self, Error> {
         let bitstream = Bitstream::parse(bytes, part.format())?;
-        Ok(Self::read(Table::of(part)?, &bitstream, part, package))
+        let design = Self::read(Table::of(part)?, &bitstream, part, package);
+        let states = encode::states(design.clbs.iter(), in_order::iter(&design.iobs));
+        let file = File::read(bytes, bitstream.to_bytes(), &states);
+        Ok(Self { file, ..design })
     }
 
     /// Decodes a bitstream of either part: as the XC3042's if that
@@ -487,7 +505,7 @@ impl Design {
 
         let changed = reader.decoded.changed_blocks();
         let mut unconnected: HashSet<String> = HashSet::new();
-        let clbs = clbs
+        let clbs: BTreeMap<String, LogicBlock> = clbs
             .into_iter()
             .filter(|(tile, _, used)| changed.contains(tile.as_str()) || !used.is_empty())
             .map(|(tile, block, used)| {
@@ -510,7 +528,7 @@ impl Design {
                 .find(|&&(clock, _)| is_pads(clock))
                 .map(|&(_, input)| input)
         };
-        let iobs = iobs
+        let iobs: Vec<(String, IoBlock)> = iobs
             .into_iter()
             .map(|(pad, block, used)| {
                 let dedicated_clock = dedicated(&pad).map(str::to_owned);
@@ -541,6 +559,11 @@ impl Design {
         };
         let unrouted: Vec<PinNote> = notes.unrouted.into_iter().filter(is_connected).collect();
         let messages = messages(&reader.decoded, &unrouted);
+        let options: BTreeMap<String, String> = OPTIONS
+            .iter()
+            .filter_map(|&name| Some((name.to_owned(), reader.decoded.setting(name)?.to_owned())))
+            .collect();
+        let shown = encode::settings(&options, clbs.iter(), in_order::iter(&iobs));
 
         Self {
             part,
@@ -556,12 +579,7 @@ impl Design {
                 preamble: bitstream.preamble(),
                 length_count: bitstream.length_count(),
             },
-            options: OPTIONS
-                .iter()
-                .filter_map(|&name| {
-                    Some((name.to_owned(), reader.decoded.setting(name)?.to_owned()))
-                })
-                .collect(),
+            options,
             clbs,
             iobs,
             clocks: with_pins(clocks),
@@ -587,6 +605,9 @@ impl Design {
             messages,
             truncated_traces: Vec::new(),
             account: reader.decoded.account.clone(),
+            directions: encode::directions(table, &reader.decoded.connections),
+            hidden: encode::hidden(table, &shown, reader.decoded.changes()),
+            file: None,
         }
     }
 }

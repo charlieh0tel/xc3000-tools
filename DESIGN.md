@@ -46,6 +46,7 @@ program and seeing which bits differ.  Three things make that fast:
 | `check_segments.py` | that the lines' segments are what `die.py` says | XDelay: routed or not |
 | `account.py` | the readback bits, and those that configure nothing | MakeBits's `-l` and `-m` files |
 | `pins.py` | each pad's package pin | designs that name blocks by pad and by pin |
+| `block_order.py` | the order of MakeBits's records of the blocks | a design that names every block |
 | `make_tables.py` | the tables | all of the above |
 | `rebuild.py` | that a decode is right | MakeBits, building it again |
 | `build_designs.py`, `build_written.py` | nothing: they build `tests/designs` | random designs, and `derive/designs/` |
@@ -86,8 +87,9 @@ line each feeds, as XDelay routed them.
 
 ## The crate
 
-One package: a library that does no I/O, and a command, `xc3000-decode`,
-that reads a `.bit` and writes JSON.
+One package: a library that does no I/O, and two commands,
+`xc3000-decode`, which reads a `.bit` and writes JSON, and `xc3000-tools`,
+which goes the other way.
 
 - `bitstream`: finds the header in either bit order, checks the length
   count, every frame's start and stop bits, and the postamble.
@@ -97,6 +99,8 @@ that reads a `.bit` and writes JSON.
 - `logic_block`, `io_block`, `equation`: records to blocks.
 - `design`: connections to nets, and the whole, which serializes to the
   JSON.
+- `encode`: a design to the file it was decoded from, by the same tables.
+- `file`: what is around the configuration in a file.
 
 ## The tables
 
@@ -119,7 +123,8 @@ bitstream.
   MakeBits's mask counts them as configuration, and no design changed
   one.  A test holds the count.
 - Every record alone in the blank bitstream decodes to itself.
-- Every design in `tests/designs` decodes to what XACT routed.
+- Every design in `tests/designs` decodes to what XACT routed, and its
+  JSON encodes to the same file.
 - Every pad of the PG132, which bonds them all, is where the data sheet
   has it, and the other packages' pins of the same function are the same
   pads (`tests/data_sheet.rs`).
@@ -160,6 +165,18 @@ reader may not expect:
   and `undriven` is what connections reach no output.
 - `unexplained` is every bit that is on for no reason a table gives, with
   what is near it, and `account` the count of bits by kind.
+- `hidden`, `directions`, and `file` are what the rest does not show, so
+  that `xc3000-tools encode` makes the file again from the JSON alone.
+  `hidden` has the options that are not what the blocks say, such as what
+  an unused flip-flop takes; `directions`, for a connection whose name is
+  of either of two, one each way, the nodes it goes from; and `file`,
+  MakeBits's header, and what its records of the blocks
+  (`tables/block_order.txt`) have that the configuration does not show.
+  `file` is null for a file that is not MakeBits's `.bit` or a
+  configuration alone.
+- `encode` reads `options`, the blocks, and the nets' `connections`, and
+  not what follows from them: `equations`, `pins`, `sources`, and the
+  like.
 - `header` says how the bitstream was found.
 - `truncatedTraces` is always empty: a net is followed to its end.
 - Names are XACT's: the package `PC84`, a clock line `row.A.local.10`, an

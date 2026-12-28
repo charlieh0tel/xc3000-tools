@@ -143,16 +143,43 @@ impl Bitstream {
         self.format
     }
 
-    /// A sound bitstream of these data bits.
-    #[cfg(test)]
-    pub(crate) fn of_data(data: Vec<bool>, format: Format) -> Self {
+    /// A bitstream of these data bits.
+    pub(crate) fn of_data(
+        data: Vec<bool>,
+        format: Format,
+        order: BitOrder,
+        length_count: usize,
+    ) -> Self {
         Self {
-            order: BitOrder::MostSignificantFirst,
+            order,
             preamble: DUMMY_BITS,
-            length_count: length_count(format),
+            length_count,
             format,
             data,
         }
+    }
+
+    /// The configuration with its header's dummy ones, made up to whole
+    /// bytes with ones.
+    pub(crate) fn to_bytes(&self) -> Vec<u8> {
+        let count = (0..COUNT_BITS)
+            .rev()
+            .map(|place| self.length_count >> place & 1 == 1);
+        let mut bits = vec![true; DUMMY_BITS];
+        bits.extend(PREAMBLE);
+        bits.extend(count);
+        bits.extend(HEADER_STOP);
+        bits.extend(&self.data);
+        bits.extend([true; POSTAMBLE_BITS]);
+        bits.resize(bits.len().next_multiple_of(8), true);
+        let byte = |bits: &[bool]| {
+            let byte = bits.iter().fold(0, |byte, &bit| byte << 1 | u8::from(bit));
+            match self.order {
+                BitOrder::MostSignificantFirst => byte,
+                BitOrder::LeastSignificantFirst => byte.reverse_bits(),
+            }
+        };
+        bits.chunks(8).map(byte).collect()
     }
 
     /// Whether a bit is a one, by its place in the frames end to end.
@@ -167,7 +194,7 @@ fn is_length_count(count: usize, bits: usize) -> bool {
 }
 
 /// The bits a length count takes in.
-fn length_count(format: Format) -> usize {
+pub(crate) fn length_count(format: Format) -> usize {
     DUMMY_BITS + LEAD_BITS + format.data_bits() + POSTAMBLE_BITS + DEVICE_BITS
 }
 

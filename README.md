@@ -18,6 +18,11 @@ is on that the tables do not explain is always reported: in the JSON's
 `unexplained` and `messages`, on standard error, and by the exit status,
 2 (1 is a file that is not a sound bitstream).
 
+`xc3000-tools encode` makes the bitstream again from the JSON alone, byte
+for byte, or another if the JSON is changed:
+
+    cargo run --release --bin xc3000-tools -- encode design.json design.bit
+
 The JSON names the commit the decoder was built from, and so does
 `xc3000-decode --version`.  To install one commit's:
 
@@ -36,6 +41,7 @@ from archive.org into `target/xact/` and prints where its trees are:
     export XACT_TREE=/path/to/XACT
     derive/all.sh XC3042
     derive/all.sh XC3042A
+    python3 -I derive/block_order.py
 
 XACT runs only inside DOSBox-X, on a read-only mount, four sessions at
 once (`XACT_JOBS`).  A part takes about an hour.  The work is left in
