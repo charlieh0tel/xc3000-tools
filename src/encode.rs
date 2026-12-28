@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use thiserror::Error;
 
 use crate::bitstream::Bitstream;
+use crate::cell::{IoCell, LogicCell};
 use crate::decode::Unexplained;
 use crate::design::{Design, Header};
 use crate::file::{States, state};
@@ -216,8 +217,8 @@ pub(crate) fn settings<'a>(
     iobs: impl Iterator<Item = (&'a String, &'a IoBlock)>,
 ) -> Settings {
     let mut settings = options.clone();
-    settings.extend(clbs.flat_map(|(tile, block)| block.settings(tile)));
-    settings.extend(iobs.flat_map(|(pad, block)| block.settings(pad)));
+    settings.extend(clbs.flat_map(|(tile, block)| LogicCell::of(block).settings(tile)));
+    settings.extend(iobs.flat_map(|(pad, block)| IoCell::of(block).settings(pad)));
     settings
 }
 
