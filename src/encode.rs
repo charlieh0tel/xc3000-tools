@@ -71,15 +71,13 @@ pub struct Encoded {
 /// When the design names what its part has not, has two connections to one
 /// pin, or lacks what its bits need.
 pub fn encode(design: &Design) -> Result<Encoded, EncodeError> {
-    let clbs = || design.clbs.iter();
-    let iobs = || design.iobs.iter().map(|(pad, block)| (pad, block));
     let nets = design.nets.iter().map(|net| &net.connections);
     let unloaded = design.unloaded.iter().map(|output| &output.connections);
     let undriven = design.undriven.iter().map(|note| &note.connections);
     let (configuration, unexplained) = Source {
         part: design.part,
         header: &design.header,
-        settings: settings(&design.options, clbs(), iobs()),
+        settings: shown(design),
         hidden: &design.hidden,
         connections: nets.chain(unloaded).chain(undriven).flatten().collect(),
         directions: &design.directions,
@@ -88,7 +86,7 @@ pub fn encode(design: &Design) -> Result<Encoded, EncodeError> {
     .configuration()?;
     let file = design.file.as_ref().ok_or(EncodeError::NoFile)?;
     Ok(Encoded {
-        bytes: file.write(configuration, &states(clbs(), iobs()))?,
+        bytes: file.write(configuration, &states_of(design))?,
         unexplained,
     })
 }
@@ -222,6 +220,31 @@ pub(crate) fn settings<'a>(
     settings
 }
 
+fn shown(design: &Design) -> Settings {
+    let iobs = design.iobs.iter().map(|(pad, block)| (pad, block));
+    settings(&design.options, design.clbs.iter(), iobs)
+}
+
+/// Every option of a design that some bit of it shows, or that is what its
+/// blocks have.
+pub(crate) fn all_settings(design: &Design) -> Settings {
+    let mut settings = shown(design);
+    settings.extend(design.hidden.clone());
+    settings.retain(|_, value| value != NONE);
+    settings
+}
+
+/// Those of a design's options that are not at their default.
+pub(crate) fn changes<'a>(
+    table: &'a Table,
+    settings: &'a Settings,
+) -> impl Iterator<Item = (&'a str, &'a str)> {
+    settings
+        .iter()
+        .map(|(element, value)| (element.as_str(), value.as_str()))
+        .filter(|&(element, value)| default(table, element) != Some(value))
+}
+
 /// The storage in use, as `MakeBits` records it.
 pub(crate) fn states<'a>(
     clbs: impl Iterator<Item = (&'a String, &'a LogicBlock)>,
@@ -236,6 +259,21 @@ pub(crate) fn states<'a>(
         .collect()
 }
 
+/// The storage a design has in use.
+pub(crate) fn states_of(design: &Design) -> States {
+    let iobs = design.iobs.iter().map(|(pad, block)| (pad, block));
+    states(design.clbs.iter(), iobs)
+}
+
+/// An option's value when none of its values' bits are on.
+fn default<'a>(table: &'a Table, element: &str) -> Option<&'a str> {
+    let &index = table.defaults.get(element)?;
+    match &table.entries[index].record {
+        Record::Set { value, .. } => Some(value),
+        Record::Wire { .. } | Record::Pass { .. } => None,
+    }
+}
+
 /// Those of the options not at their default, `changes`, that `shown` does
 /// not have, or has otherwise.
 pub(crate) fn hidden<'a>(
@@ -243,13 +281,7 @@ pub(crate) fn hidden<'a>(
     shown: &Settings,
     changes: impl Iterator<Item = (&'a str, &'a str)>,
 ) -> Settings {
-    let default = |element: &str| {
-        let &index = table.defaults.get(element)?;
-        match &table.entries[index].record {
-            Record::Set { value, .. } => Some(value.as_str()),
-            Record::Wire { .. } | Record::Pass { .. } => None,
-        }
-    };
+    let default = |element: &str| default(table, element);
     let mut hidden: Settings = shown
         .iter()
         .filter(|&(element, value)| default(element) != Some(value))

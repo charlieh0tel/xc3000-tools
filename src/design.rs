@@ -362,7 +362,7 @@ fn source_order(pin: &str) -> (bool, Vec<Result<usize, String>>) {
 }
 
 /// A name as its words and numbers, so that PAD9 comes before PAD10.
-fn natural(name: &str) -> Vec<Result<usize, String>> {
+pub(crate) fn natural(name: &str) -> Vec<Result<usize, String>> {
     let mut words: Vec<Result<usize, String>> = Vec::new();
     let mut rest = name;
     while !rest.is_empty() {

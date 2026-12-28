@@ -102,6 +102,16 @@ which goes the other way.
 - `cell`: a block's options as parameters, and as the table has them.
 - `encode`: a design to the file it was decoded from, by the same tables.
 - `file`: what is around the configuration in a file.
+- `netlist`: instances of the models, from a design or from what Yosys
+  read.
+- `verilog`: a design as Verilog text.
+- `routing`: the routing file.
+- `build`: a bitstream from the Verilog and the routing file, and the check
+  that they agree.
+
+One `cargo install` gives all of it: the Verilog writer is Rust, and the
+models are compiled in, so that a consumer pins one commit of one thing.
+Yosys alone is installed apart, and only `build` runs it.
 
 ## The tables
 
@@ -125,7 +135,7 @@ bitstream.
   one.  A test holds the count.
 - Every record alone in the blank bitstream decodes to itself.
 - Every design in `tests/designs` decodes to what XACT routed, and its
-  JSON encodes to the same file.
+  JSON encodes to the same file, as do its Verilog and routing.
 - Every pad of the PG132, which bonds them all, is where the data sheet
   has it, and the other packages' pins of the same function are the same
   pads (`tests/data_sheet.rs`).
@@ -147,8 +157,8 @@ What a bitstream cannot show, and so no decoder can:
 ## JSON
 
 The report is what the smartclock project's FPGA tools read
-(<https://github.com/charlieh0tel/smartclock>, `tools/fpga/`): `netlist.py`
-writes it as Verilog.  A change to a key they read breaks them.  What a
+(<https://github.com/charlieh0tel/smartclock>, `tools/fpga/`).  A change
+to a key they read breaks them.  What a
 reader may not expect:
 
 - `decoder` is this repository and the commit the decoder was built from,
@@ -188,6 +198,52 @@ bits made up to whole bytes, less two to four.
 
 `--part` is not needed: a bitstream is an XC3042A's when that explains
 bits the XC3042 does not.
+
+## Verilog
+
+`xc3000-tools verilog` writes one module, of instances of the models in
+`verilog/xc3000.v`, `xc3000_clb`, `xc3000_iob`, `xc3000_buffer`,
+`xc3000_tbuf`, and `xc3000_pullup`:
+
+- An instance's name says which block it is: a tile (`AB`), a pad
+  (`PAD7`), or XACT's name with `.` as `_` (`GCLK`, `TBUF_BA_1`).
+- A net's name is that of the pin that drives it (`AB_X`), and no more
+  than a name: `build` goes by the pins on it.
+- Each bonded I/O block in use is a port named for its package pin
+  (`P7`).  `RESET` is the part's, and its inverse is on every `GR`.
+- A pad that feeds a clock buffer by its dedicated input is assigned to
+  that input's net, `TCLKIN_I` or `BCLKIN_I`.
+- An input not used is `1'b0`, and an output not used is empty.
+- The module's attributes `PART`, `PACKAGE`, and `OPTION_...` are the
+  part's; an I/O block's `SLEW`, and `OK_LINE` and `IK_LINE`, the die-edge
+  lines that clock it, are what its model has no parameter for.
+
+`build` reads that and no other Verilog: every parameter is given, and
+logic outside the blocks is refused, as nothing here places it.  Its
+source may be laid out in any way that Yosys reads the same.
+
+## The routing file
+
+JSON, by convention `NAME.routing.json`: what the Verilog leaves out of a
+bitstream.
+
+| Key | Has |
+| --- | --- |
+| `format` | `xc3000-routing` |
+| `version` | 1; another is refused, as is a key not listed here |
+| `header`, `file`, `directions`, `unexplained` | as in the decoder's JSON |
+| `nets` | each net's connections, by the pin that drives it |
+| `unused` | the connections that join no output to a pin in use, such as MakeBits's tie option makes |
+| `tiedDown` | whether MakeBits's tie option tied down what the design does not use |
+| `options` | the options that are not what the Verilog says, such as those of the blocks it leaves out; one here takes the place of the Verilog's |
+| `unrouted` | the pins in use that nothing drives |
+
+`build` puts every connection of `nets` and `unused` in the bitstream; the
+names in `nets` are for the reader.  It then decodes the result, and
+refuses it unless the options, ports, blocks, and parameters are the
+Verilog's, and two pins are on one net in the one just when they are in
+the other.  A pin that its block does not use may be on any net in the
+routing, as the tie option leaves it, if the Verilog has it on none.
 
 ## Where a decoder goes wrong
 

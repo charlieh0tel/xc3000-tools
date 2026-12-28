@@ -6,7 +6,10 @@
 //! design: the logic blocks, I/O blocks, clock buffers, 3-state buffers
 //! and pull-ups, the options, and the nets that join them.
 //! [`encode`](encode::encode) goes the other way, from the design to the
-//! file.  Neither does any I/O.
+//! file.  [`verilog::write`] writes a design as structural Verilog,
+//! [`Routing::of`](routing::Routing::of) what that leaves out, and
+//! [`build`](build::build) makes the file of the two.  None of them does
+//! any I/O.
 //!
 //! Every bit's meaning was derived from the output of XACT 6.0.1,
 //! Xilinx's own software: `DESIGN.md` says how, and `derive/` has the
@@ -14,6 +17,7 @@
 //! in [`Design::unexplained`](design::Design::unexplained).
 
 pub mod bitstream;
+pub mod build;
 mod cell;
 pub mod decode;
 pub mod design;
@@ -22,8 +26,11 @@ mod equation;
 pub mod file;
 pub mod io_block;
 pub mod logic_block;
+pub mod netlist;
 pub mod part;
+pub mod routing;
 pub mod table;
+pub mod verilog;
 
 use thiserror::Error;
 
