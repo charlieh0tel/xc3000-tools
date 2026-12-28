@@ -13,11 +13,12 @@ jobs:
     # fmt, clippy, test and cargo audit, from the shared definition.
     # fmt-toolchain is empty so that fmt runs the compiler
     # rust-toolchain.toml pins rather than a nightly.  --all-targets, or
-    # clippy never sees the tests.
+    # clippy never sees the tests.  The tests read Verilog with Yosys.
     uses: charlieh0tel/deb-workflows/.github/workflows/rust-ci.yml@v1
     with:
       fmt-toolchain: ""
       check-args: "--all-targets"
+      build-deps: "yosys"
 
   doc:
     # The API documentation builds without a rustdoc warning.

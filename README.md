@@ -28,6 +28,32 @@ The JSON names the commit the decoder was built from, and so does
 
     cargo install --locked --git https://github.com/charlieh0tel/xc3000-tools --rev COMMIT
 
+## Building from Verilog
+
+A design is two files: structural Verilog, which is what the blocks do
+and how they are joined, and a routing file, which is the connections
+that join them.  To make them from a bitstream:
+
+    xc3000-decode design.bit > design.json
+    xc3000-tools verilog design.json --module design --routing design.routing.json > design.v
+
+To build the bitstream, which needs [Yosys](https://yosyshq.net/yosys/)
+to read the Verilog (0.33 and 0.52 are known to do):
+
+    xc3000-tools build design.v design.routing.json design.bit
+
+Unchanged, that is the first bitstream, byte for byte.  A change to what a
+block does, such as a function's table, changes that block's bits.  What
+is built is decoded and compared with the Verilog, so a connection
+changed in the Verilog alone, or in the routing alone, is refused, by the
+names of its pins, and nothing is written.
+
+The Verilog instantiates models of the part's blocks, for a simulator:
+
+    xc3000-tools models > xc3000.v
+
+## The tables' source
+
 Every bit's meaning was derived from the output of XACT 6.0.1, Xilinx's
 own software, with nothing taken from any other decoder: `DESIGN.md`.
 
@@ -50,7 +76,7 @@ there.
 
 ## Testing
 
-`cargo test` needs no XACT.  `tests/designs/` has designs written for
+`cargo test` needs Yosys, and no XACT.  `tests/designs/` has designs written for
 this, as XACT routed them, and the bitstreams it made of them;
 `derive/build_designs.py` builds those that are drawn at random, and
 `derive/build_written.py` those written by hand, whose sources are in
