@@ -213,17 +213,18 @@ impl<'table> Nodes<'table> {
         let ends = table
             .entries
             .iter()
-            .filter_map(|entry| match &entry.record {
-                Record::Wire { from, to, .. } => Some([from, to]),
-                Record::Pass { first, second, .. } => Some([first, second]),
-                Record::Set { .. } => None,
-            });
+            .filter_map(|entry| entry.record.nodes());
         for node in ends
-            .chain(table.fixed.iter().map(|(from, to)| [from, to]))
+            .chain(
+                table
+                    .fixed
+                    .iter()
+                    .map(|fixed| [fixed.from.as_str(), &fixed.to]),
+            )
             .flatten()
         {
             let next = places.len();
-            places.entry(node.as_str()).or_insert(next);
+            places.entry(node).or_insert(next);
         }
         let joined = Sets::new(places.len());
         Self { places, joined }
@@ -642,14 +643,8 @@ impl<'table> Nets<'table> {
     fn new(reader: &Reader<'table>, in_use: &BTreeSet<String>) -> Self {
         let mut nodes = Nodes::new(reader.table);
         for entry in &reader.decoded.connections {
-            if let Record::Wire { from, to, .. }
-            | Record::Pass {
-                first: from,
-                second: to,
-                ..
-            } = &entry.record
-            {
-                nodes.join(from, to);
+            if let Some([first, second]) = entry.record.nodes() {
+                nodes.join(first, second);
             }
         }
         // A multiplexer's default input is on when what it feeds is in use:
@@ -659,9 +654,9 @@ impl<'table> Nets<'table> {
                 nodes.join(from, to);
             }
         }
-        for (from, to) in &reader.table.fixed {
-            if in_use.contains(from) {
-                nodes.join(from, to);
+        for fixed in &reader.table.fixed {
+            if in_use.contains(&fixed.from) {
+                nodes.join(&fixed.from, &fixed.to);
             }
         }
         Self { nodes }

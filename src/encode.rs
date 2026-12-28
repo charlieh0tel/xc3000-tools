@@ -158,12 +158,7 @@ impl Source<'_> {
 
     /// The records of the connections.
     fn routes<'table>(&self, table: &'table Table) -> Result<Vec<&'table Entry>, EncodeError> {
-        let mut records: HashMap<&str, Vec<&Entry>> = HashMap::new();
-        for entry in &table.entries {
-            if let Record::Wire { name, .. } | Record::Pass { name, .. } = &entry.record {
-                records.entry(name).or_default().push(entry);
-            }
-        }
+        let records = table.connections();
         let mut chosen = Vec::new();
         let mut taken: HashMap<&str, &String> = HashMap::new();
         for &name in &self.connections {

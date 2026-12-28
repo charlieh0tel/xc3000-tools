@@ -50,6 +50,15 @@ impl fmt::Display for Record {
 }
 
 impl Record {
+    /// The nodes a connection joins.
+    pub(crate) fn nodes(&self) -> Option<[&str; 2]> {
+        match self {
+            Self::Wire { from, to, .. } => Some([from, to]),
+            Self::Pass { first, second, .. } => Some([first, second]),
+            Self::Set { .. } => None,
+        }
+    }
+
     /// What the record is a choice for, where only one can be made.
     pub(crate) fn chooser(&self) -> Option<&str> {
         match self {
@@ -78,6 +87,13 @@ pub(crate) fn is_line(node: &str) -> bool {
 pub(crate) struct Entry {
     pub(crate) record: Record,
     pub(crate) bits: Vec<usize>,
+}
+
+/// A connection that is always there.
+#[derive(Debug, Clone)]
+pub(crate) struct Fixed {
+    pub(crate) from: String,
+    pub(crate) to: String,
 }
 
 /// Records whose bits are read together, as they share some.
@@ -109,8 +125,7 @@ pub(crate) struct Table {
     pub(crate) groups: Vec<Group>,
     /// What each element or node is when none of its records' bits are on.
     pub(crate) defaults: HashMap<String, usize>,
-    /// Connections that are always there, from node to node.
-    pub(crate) fixed: Vec<(String, String)>,
+    pub(crate) fixed: Vec<Fixed>,
     /// The pad of each clock buffer's dedicated input.
     pub(crate) dedicated: HashMap<String, String>,
     /// Each pad's package pins, in the order of the pads.
@@ -133,6 +148,17 @@ impl Table {
             .get_or_init(|| Self::load(part))
             .as_ref()
             .map_err(Clone::clone)
+    }
+
+    /// The records of each connection, by its name.
+    pub(crate) fn connections(&self) -> HashMap<&str, Vec<&Entry>> {
+        let mut records: HashMap<&str, Vec<&Entry>> = HashMap::new();
+        for entry in &self.entries {
+            if let Record::Wire { name, .. } | Record::Pass { name, .. } = &entry.record {
+                records.entry(name).or_default().push(entry);
+            }
+        }
+        records
     }
 
     fn load(part: Part) -> Result<Self, TableError> {
@@ -201,7 +227,10 @@ impl Table {
                     format,
                 )?;
             }
-            ["fixed", from, to, _name] => self.fixed.push((text(from), text(to))),
+            ["fixed", from, to, _name] => self.fixed.push(Fixed {
+                from: text(from),
+                to: text(to),
+            }),
             ["dedicated", buffer, pad] => {
                 self.dedicated.insert(text(buffer), text(pad));
             }
